@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>暦筒 · 二十四節気の干菓子</title>
+<meta name="theme-color" content="#abce8f">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yuji+Syuku&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="css/kit.css">
+<style>
+/* 暦筒（こよみづつ）トップ v02：暦の文字盤。
+   筒は画面の下に中心がある大きな円周の上に並び、円の接線に沿って傾く。
+   後ろの文字盤には二十四節気の名が一周していて、筒と一緒に回る。
+   正面の筒が最も大きく、遠い筒ほど小さく、順にぼける。動きはばね（臨界減衰）で、出だしも止まりも柔らかい。 */
+:root{
+  --bg:#d8e5ca; --dial:#b8caa3; --ink:#1f2a4e; --paper:#f3ecdc;
+  --mincho:"Hiragino Mincho ProN","Yu Mincho","YuMincho","Noto Serif JP",serif;
+  --gothic:"Hiragino Sans","Yu Gothic","Noto Sans JP",sans-serif;
+  --soft:cubic-bezier(.22,1,.36,1); --premium:cubic-bezier(.645,.045,.355,1);
+  --w0:300px; --h0:450px; --w2:#e7b8b6;
+  --brush:"Yuji Syuku","Hiragino Mincho ProN",serif;
+}
+@view-transition{navigation:auto}
+::view-transition-group(root){animation-duration:.3s}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden}
+body{--ground:var(--bg);background:var(--bg);color:var(--ink);font-family:var(--mincho);touch-action:none}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
+.skip{position:fixed;left:12px;top:-60px;z-index:200;background:var(--paper);color:#1f2a4e;padding:8px 14px;border-radius:999px}
+.skip:focus{top:12px}
+.hd{position:fixed;inset:0 0 auto;z-index:80;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:20px 4vw}
+.brand{grid-column:2;text-align:center;font-weight:700;font-size:22px;letter-spacing:.3em;text-decoration:none;line-height:1.2}
+.brand small{display:block;font-family:var(--gothic);font-weight:400;font-size:10px;letter-spacing:.3em;opacity:.75}
+.hd .cap{justify-self:end;font-size:13px;letter-spacing:.3em}
+
+#dial{position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+.stage{position:fixed;inset:0;z-index:3;cursor:grab}
+.stage.drag{cursor:grabbing}
+.it{position:absolute;left:0;top:0;width:var(--w0);height:var(--h0);padding:0;border:0;background:none;cursor:pointer;will-change:transform,filter}
+.it>canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+
+.scroll{position:fixed;left:50%;bottom:2.6vh;transform:translateX(-50%);z-index:60;font-family:var(--gothic);font-size:11px;letter-spacing:.35em;opacity:.8;pointer-events:none;transition:opacity .6s}
+.info{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;justify-content:center;align-items:center;gap:14px;padding:0 4vw 7vh;pointer-events:none}
+.info>*{pointer-events:auto}
+.meta{position:fixed;left:4vw;top:15vh;z-index:60}
+.meta{font-size:14px;letter-spacing:.24em;line-height:2}
+.meta b{display:block;font-family:var(--brush);font-weight:400;font-size:44px;letter-spacing:.1em;line-height:1.25;filter:url(#sumi)}
+.meta .note{display:block;font-family:var(--gothic);font-size:10px;letter-spacing:.14em;opacity:.7;line-height:1.6;margin-top:6px}
+.nav{display:flex;align-items:center;gap:12px;white-space:nowrap}
+.cta{display:contents}
+.soon{font-size:13px;letter-spacing:.2em;opacity:.85}
+.cursor{position:fixed;left:0;top:0;z-index:90;pointer-events:none;padding:9px 18px;border-radius:999px;background:var(--paper);color:#1f2a4e;
+  font-size:13px;letter-spacing:.18em;white-space:nowrap;box-shadow:0 6px 20px rgba(31,42,78,.12);opacity:0;transform-origin:0 0;transition:opacity .25s}
+.cursor::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#c8302e;margin-right:10px;vertical-align:2px}
+.cursor.on{opacity:1}
+.hd,.info,.meta,.scroll{transition:opacity .4s}
+.flying .hd,.flying .info,.flying .meta,.flying .scroll,.flying .cursor{opacity:0!important}
+.flying .stage{cursor:default}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+.curtain{position:fixed;inset:0;z-index:130;background:var(--dial);transform:translateY(100%);pointer-events:none}
+.curtain.run{animation:curtain 1.9s var(--premium) forwards}
+.curtain.cover{background:var(--paper);animation:cover .8s var(--premium) forwards}
+@keyframes curtain{0%{transform:translateY(100%)}48%,52%{transform:translateY(0)}100%{transform:translateY(-100%)}}
+@keyframes cover{to{transform:translateY(0)}}
+
+@media (max-width:760px){
+  .hd{grid-template-columns:1fr auto}.brand{grid-column:1;text-align:left}.hd .cap{display:none}
+  .info{padding-bottom:4vh}
+  .meta{top:10vh;font-size:12px;line-height:1.8}.meta b{font-size:26px}.meta .note{display:none}
+  .tag{padding:0 18px 0 16px;font-size:13px;letter-spacing:.2em}
+  .scroll{display:none}
+}
+@media (prefers-reduced-motion:reduce){ .curtain{display:none} .cursor{display:none} }
+@media (hover:none){ .cursor{display:none} }
+</style>
+</head>
+<body>
+<a class="skip" href="#cta">正面の筒へ</a>
+<canvas class="paper" id="paper" aria-hidden="true"></canvas>
+<!-- 墨：边缘微微洇开，笔画里留一点飞白 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="sumi" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
+  <feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="3" result="n"/>
+  <feDisplacementMap in="SourceGraphic" in2="n" scale="2.6" xChannelSelector="R" yChannelSelector="G" result="d"/>
+  <feTurbulence type="fractalNoise" baseFrequency=".05 .6" numOctaves="2" seed="9" result="s"/>
+  <feColorMatrix in="s" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -4.5 3.4" result="m"/>
+  <feComposite in="d" in2="m" operator="in"/>
+</filter><filter id="sumiL" x="-3%" y="-3%" width="106%" height="106%" color-interpolation-filters="sRGB">
+  <feTurbulence type="fractalNoise" baseFrequency=".05" numOctaves="4" seed="5" result="n"/>
+  <feDisplacementMap in="SourceGraphic" in2="n" scale="4.5" xChannelSelector="R" yChannelSelector="G"/>
+</filter></svg>
+
+<header class="hd">
+  <a class="brand" href="index.html">暦筒<small>KOYOMIZUTSU</small></a>
+  <span class="cap">二十四節気の干菓子</span>
+</header>
+
+<canvas id="dial" aria-hidden="true"></canvas>
+<div class="stage" id="stage" role="group" aria-roledescription="文字盤" aria-label="二十四節気の筒。左右の矢印キーで回せます。"></div>
+<div class="scroll" id="hint" aria-hidden="true">スクロールで、季節をめくる</div>
+
+<div class="info">
+  <div class="meta"><span id="meta"></span>
+    <span class="note">架空ブランドによる作品集デモです。包装紙は AI の初稿をもとに制作。</span></div>
+  <button class="enso l" id="prev" aria-label="前の節気"><svg viewBox="0 0 52 52" aria-hidden="true"><path class="ring" d="M40.5 13.2C35.8 7.9 27.4 6.1 20.2 8.9 11.6 12.2 7 21.6 9.6 30.6c2.5 8.8 11.6 14.4 20.6 12.7 7.9-1.5 13.6-8.3 13.9-16.2.1-3-.6-5.9-1.8-8.4"/><path class="arr" d="M33 26H19m4-3.6L19 26l4 3.6"/></svg></button>
+  <div class="cta" id="cta"></div>
+  <button class="enso r" id="next" aria-label="次の節気"><svg viewBox="0 0 52 52" aria-hidden="true"><path class="ring" d="M11.5 38.8c4.7 5.3 13.1 7.1 20.3 4.3 8.6-3.3 13.2-12.7 10.6-21.7C39.9 12.6 30.8 7 21.8 8.7 13.9 10.2 8.2 17 7.9 24.9c-.1 3 .6 5.9 1.8 8.4"/><path class="arr" d="M19 26h14m-4-3.6 4 3.6-4 3.6"/></svg></button>
+</div>
+<p class="sr" aria-live="polite" id="live"></p>
+<div class="cursor" id="cursor" aria-hidden="true"></div>
+
+<div class="fanload" id="loader" role="status" aria-label="読みこみ中"><div class="cap" aria-hidden="true">暦筒　読みこみ中</div></div>
+
+<script type="module">
+import { G, loadImage, createRenderer } from './js/tsutsu.js';
+import { SEASONS, N, PAPER, INK, kan, hex, mix, css, lum, todayIndex, plainWrap, wrapSrc, pageColor, dialColor, viewDPR } from './js/seasons.js';
+import { createPaper } from './js/paper.js';
+import { createFans } from './js/fans.js';
+
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const TAU = Math.PI * 2;
+
+// ---- 二十四節気（データは js/seasons.js と共用）----
+const T = SEASONS.map(x => [x.t, x.y, x.c, x.m, x.d, x.k]);
+const STEP = TAU / N;
+const DIAL = T.map(t => hex(dialColor(t[2])));          // 文字盤：地より一段深い、淡い季節の色
+const BG = T.map(t => hex(pageColor(t[2])));            // 地：商品ページと同じ色
+const NOW = todayIndex();
+
+// ---- 読みこみ：包装紙がまだ無い節気は無地の筒のまま ----
+const srcs = ['../web/tsutsu_base_v1.png', '../web/dial_relief.jpg', '../web/dial_mottle.jpg', ...T.map(t => wrapSrc(t[5]))];
+// 二本の扇が、読みこみに合わせて開いていく
+const FL = reduce ? null : createFans(document.getElementById('loader'));
+let done = 0; const tick = () => FL?.progress(done / srcs.length);
+const [base, relief, mottle, ...wraps] = await Promise.all(srcs.map(s => loadImage(s).then(i => (done++, tick(), i), () => (done++, tick(), null))));
+const R = createRenderer(base);
+// 背景の水彩紙は css/kit.css（商品ページと同じ一枚）。文字盤の空押しは、唐紙の画像から凹凸だけを取りだした二枚（web/dial_relief・dial_mottle）
+// 筆の書体：読みこみを待つ（つながらないときは明朝で続ける）
+await Promise.race([document.fonts.load('40px "Yuji Syuku"', '立夏大寒'), new Promise(r => setTimeout(r, 2500))]);
+const plain = plainWrap();   // 包装紙がまだ無い節気は無地
+
+const stage = document.getElementById('stage');
+// ---- 紙の地（季節の色と和紙の質感だけ。墨の滲みは使わない）----
+const paper = createPaper(document.getElementById('paper'), '../web/bg_paper.jpg');
+const Q = Math.max(.5, Math.min(1, viewDPR() / 2));   // 筒の画布の細かさ：実際に見える画素に合わせる（手機の縮小表示では軽く）
+const items = T.map((t, i) => {
+  const b = document.createElement('button'); b.className = 'it'; b.tabIndex = -1; b.dataset.i = i;
+  b.setAttribute('aria-label', `${t[0]}（${t[1]}）${wraps[i] ? '' : '・包装紙は準備中'}`);
+  const c = document.createElement('canvas'); b.appendChild(c); stage.appendChild(b);
+  return { b, cv: c, view: R.attach(c, .62 * Q), label: wraps[i] || plain, spin: 0, blur: -1, h: 0, px: 0, sx: 0, ang: 0 };
+});
+
+// ---- 配置 ----
+const dial = document.getElementById('dial'), dctx = dial.getContext('2d');
+let W, H, DPR, L;
+function layout(){
+  W = innerWidth; H = innerHeight; DPR = viewDPR();
+  dial.width = W * DPR; dial.height = H * DPR;
+  const narrow = W < 760;
+  const h0 = narrow ? Math.min(H * .42, W * .82) : Math.min(H * .54, W * .4);
+  const Ri = narrow ? Math.max(W * 1.7, H * .9) : Math.max(W * 1.02, H * 1.4);
+  const yc = H * (narrow ? .5 : .43);                     // 正面の筒の中心
+  const fs = Math.max(22, Math.min(46, H * .05)), rD = Ri - h0 * .3;
+  // 名前の輪：正面の筒の足もと（中心から 0.55×h0×1.1 下）より下に置く
+  L = { h0, w0: h0 * G.W / G.H, Ri, cx: W / 2, cy: yc + Ri, rD, rL: rD - h0 * .3 - fs * .9, fs };
+  document.documentElement.style.setProperty('--h0', L.h0 + 'px');
+  document.documentElement.style.setProperty('--w0', L.w0 + 'px');
+}
+layout(); addEventListener('resize', layout);
+
+const BRUSH = '"Yuji Syuku", "Hiragino Mincho ProN", serif';
+let sprites = null;
+function makeSprites(){
+  const fs = L.fs, pad = fs * .4;
+  sprites = { [INK]: [], [PAPER]: [] };
+  for (const col of [INK, PAPER]) for (const t of T) {
+    const c = document.createElement('canvas'), x = c.getContext('2d');
+    x.font = `${fs}px ${BRUSH}`; const w = x.measureText(t[0]).width;
+    c.width = Math.ceil((w + pad * 2) * DPR); c.height = Math.ceil((fs + pad * 2) * DPR);
+    x.scale(DPR, DPR); x.filter = 'url(#sumi)'; x.font = `${fs}px ${BRUSH}`; x.fillStyle = col; x.textBaseline = 'middle';
+    x.fillText(t[0], pad, pad + fs / 2);
+    sprites[col].push({ c, w: c.width / DPR, h: c.height / DPR });
+  }
+}
+makeSprites(); addEventListener('resize', makeSprites);
+// ---- 文字盤：厚い唐紙を一枚、円く切ったもの ----
+// 縁は手漉きの耳のようにわずかにぎざつき（文字盤と一緒に回る）、紙の厚みの淡い影を落とす。
+// 面は季節の色に、雲と霞の空押し（凹凸）と水彩のむら。縁に細い二重罫と目盛り、内側に節気の名
+const deck = th => 1.4 * Math.sin(th * 41 + 1.3) + .9 * Math.sin(th * 187 + .4) + .6 * Math.sin(th * 433 + 2.1) + .45 * Math.sin(th * 911 + 5.2) + .3 * Math.sin(th * 1597 + 3.3);
+function cover(c, img, top, mode, a){
+  const h = Math.max(1, H - top), sc = Math.max(W / img.width, h / img.height) * 1.02, dw = img.width * sc, dh = img.height * sc;
+  c.globalCompositeOperation = mode; c.globalAlpha = a; c.drawImage(img, (W - dw) / 2, top - 4, dw, dh);
+}
+function ring(c, r, lw, al){ c.globalAlpha = al; c.lineWidth = lw; c.beginPath(); c.arc(L.cx, L.cy, r, 0, TAU); c.stroke(); }
+function drawDial(rot, col, inkc, alpha = 1){
+  const c = dctx; c.setTransform(DPR, 0, 0, DPR, 0, 0); c.clearRect(0, 0, W, H);
+  if (alpha <= 0) return;
+  const { cx, cy, rD, rL, fs } = L, off = rot * STEP, top = cy - rD;
+  const half = Math.min(1.5, Math.asin(Math.min(1, (W / 2 + 80) / rD)) + .06);
+  const edge = new Path2D();
+  for (let a = -half, first = true; a <= half + 1e-6; a += .0022, first = false) {
+    const r = rD + deck(a + off), x = cx + Math.sin(a) * r, y = cy - Math.cos(a) * r;
+    first ? edge.moveTo(x, y) : edge.lineTo(x, y);
+  }
+  edge.lineTo(W + 200, H + 300); edge.lineTo(-200, H + 300); edge.closePath();
+  c.save(); c.globalAlpha = alpha;
+  // 紙の厚み：ふわっとした影と、縁にぴったりの濃い影
+  c.shadowColor = 'rgba(40,38,30,.22)'; c.shadowBlur = 34; c.fillStyle = css(col); c.fill(edge);
+  c.shadowColor = 'rgba(40,38,30,.28)'; c.shadowBlur = 2.5; c.shadowOffsetY = -.5; c.fill(edge);
+  c.shadowColor = 'transparent';
+  c.save(); c.clip(edge);
+  if (mottle) cover(c, mottle, top, 'multiply', alpha * .85);
+  if (relief) cover(c, relief, top, 'overlay', alpha);
+  c.globalCompositeOperation = 'source-over';
+  // 縁の内側：切り口が光を受ける細い明るみ、その内に網点のような陰
+  c.globalAlpha = alpha * .7; c.strokeStyle = 'rgba(255,251,240,.9)'; c.lineWidth = 3; c.stroke(edge);
+  const g = c.createRadialGradient(cx, cy, rD * .9, cx, cy, rD); g.addColorStop(0, 'rgba(31,42,78,0)'); g.addColorStop(1, 'rgba(31,42,78,.12)');
+  c.globalAlpha = alpha; c.fillStyle = g; c.fillRect(0, 0, W, H);
+  c.restore();
+  // 罫：外に二重、名の内側に二重
+  c.strokeStyle = inkc;
+  ring(c, rD - 15, .9, alpha * .55); ring(c, rD - 19, .6, alpha * .4);
+  ring(c, rL - fs * 1.05, .9, alpha * .45); ring(c, rL - fs * 1.05 - 4, .6, alpha * .3);
+  // 目盛り：一節気に四本。節気の境は長く
+  c.lineWidth = .9;
+  for (let k = 0; k < N * 4; k++) {
+    const a = (k / 4 - rot) * STEP; if (Math.abs(((a + Math.PI) % TAU + TAU) % TAU - Math.PI) > half) continue;
+    const major = k % 4 === 0, r1 = rD - 23, r2 = r1 - (major ? 15 : 6), aa = a - Math.PI / 2;
+    c.globalAlpha = alpha * (major ? .75 : .4); c.beginPath(); c.moveTo(cx + Math.cos(aa) * r1, cy + Math.sin(aa) * r1); c.lineTo(cx + Math.cos(aa) * r2, cy + Math.sin(aa) * r2); c.stroke();
+  }
+  // 名前：円の接線に沿って立つ。今日の節気には朱の小印「今」
+  for (let i = 0; i < N; i++) {
+    let ph = ((i - rot) % N + N) % N; if (ph > N / 2) ph -= N; const a = ph * STEP;
+    if (Math.abs(a) > half) continue;
+    const x = cx + Math.sin(a) * rL, y = cy - Math.cos(a) * rL;
+    c.save(); c.translate(x, y); c.rotate(a);
+    const near = Math.exp(-((ph / .55) ** 2));
+    c.globalAlpha = alpha * (.45 + .55 * near);
+    const sp = sprites[inkc][i]; c.drawImage(sp.c, -sp.w / 2, -sp.h / 2, sp.w, sp.h);
+    if (i === NOW) { const s = fs * .42, sx = sp.w / 2 - fs * .25, sy = -fs * .62; c.globalAlpha = alpha * .92; c.translate(sx, sy); c.rotate(-.07);
+      c.fillStyle = '#b8352b'; c.beginPath(); c.roundRect(-s / 2, -s / 2, s, s, 2); c.fill();
+      c.fillStyle = PAPER; c.font = `${s * .74}px ${BRUSH}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('今', 0, s * .04); }
+    c.restore();
+  }
+  c.restore();
+}
+
+// ---- 動き：ばね（臨界減衰）。目標が途中で変わっても速度がつながる ----
+let rot = 6, vel = 0, tgt = 6, cur = -1, opening = false, ready = false, openT0 = 0;
+const K = 34, C = 2 * Math.sqrt(K);                       // 約 0.9 秒で落ち着く
+const wrapI = i => ((Math.round(i) % N) + N) % N;
+const nearest = i => { let d = ((i - rot) % N + N) % N; if (d > N / 2) d -= N; return rot + d; };
+function goTo(i){ if (!ready || opening) return; tgt = Math.round(nearest(i)); }
+function step(d){ if (!ready || opening) return; tgt = Math.round(tgt) + d; hint(); }
+
+// ホイール：一回の操作で一つ進む（Agrumea と同じく、慣性スクロールの続きは無視）
+let wheelLock = 0, wheelAcc = 0, wheelIdle = 0;
+addEventListener('wheel', e => {
+  e.preventDefault(); if (!ready || opening) return;
+  const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY, now = performance.now();
+  clearTimeout(wheelIdle); wheelIdle = setTimeout(() => { wheelLock = 0; wheelAcc = 0; }, 180);
+  if (now < wheelLock) return;
+  wheelAcc += d; if (Math.abs(wheelAcc) < 24) return;
+  step(Math.sign(wheelAcc)); wheelAcc = 0; wheelLock = now + 650;
+}, { passive: false });
+
+// ホバー：指す筒だけが少し浮き、指の方へ傾き、包装紙がこちらへ向く。ぼけも晴れる
+let hover = null, mx = -1e3, my = -1e3;
+const cursorEl = document.getElementById('cursor'); let cx_ = 0, cy_ = 0;
+stage.addEventListener('pointermove', e => {
+  mx = e.clientX; my = e.clientY;
+  const it = drag?.moved ? null : e.target.closest?.('.it'), i = it ? +it.dataset.i : null;
+  if (i !== hover) { hover = i; if (i !== null) cursorEl.textContent = i === cur ? `${T[i][0]}の筒をひらく` : `${T[i][0]}へ回す`; }
+  cursorEl.classList.toggle('on', hover !== null && !opening);
+});
+stage.addEventListener('pointerleave', () => { hover = null; cursorEl.classList.remove('on'); });
+
+// ドラッグ：指に吸いつき、離すと勢いの分だけ進んで止まる
+let drag = null;
+stage.addEventListener('pointerdown', e => { if (!ready || opening) return; drag = { x: e.clientX, x0: e.clientX, v: 0, moved: false, id: e.pointerId, t: performance.now() }; });
+addEventListener('pointermove', e => {
+  if (!drag) return; const now = performance.now(), dx = e.clientX - drag.x, dt = Math.max(8, now - drag.t); drag.x = e.clientX; drag.t = now;
+  if (!drag.moved && Math.abs(e.clientX - drag.x0) > 6) { drag.moved = true; stage.classList.add('drag'); stage.setPointerCapture?.(drag.id); hint(); }
+  if (!drag.moved) return;
+  const per = L.Ri * Math.sin(STEP); tgt -= dx / per; drag.v = drag.v * .6 + (-dx / per / dt * 1000) * .4;
+});
+addEventListener('pointerup', e => {
+  if (!drag) return; const d = drag; drag = null; stage.classList.remove('drag');
+  if (d.moved) { tgt = Math.round(tgt + Math.max(-3, Math.min(3, d.v * .22))); return; }
+  const it = e.target.closest?.('.it'); if (!it) return;
+  const i = +it.dataset.i;
+  if (i === cur && Math.abs(rot - tgt) < .05) open(); else { goTo(i); cursorEl.textContent = `${T[i][0]}の筒をひらく`; }
+});
+addEventListener('pointercancel', () => { if (drag) { drag = null; stage.classList.remove('drag'); tgt = Math.round(tgt); } });
+addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') { step(1); e.preventDefault(); }
+  if (e.key === 'ArrowLeft') { step(-1); e.preventDefault(); }
+});
+document.getElementById('prev').onclick = () => step(-1);
+document.getElementById('next').onclick = () => step(1);
+const hintEl = document.getElementById('hint'); let hinted = false;
+if (matchMedia('(hover: none)').matches) hintEl.textContent = '左右になぞって、季節をめくる';   // 指で触る端末ではスクロールではなく、なぞる
+function hint(){ if (!hinted) { hinted = true; hintEl.style.opacity = 0; } }
+
+// ---- 正面の筒が変わったとき ----
+const meta = document.getElementById('meta'), cta = document.getElementById('cta'), live = document.getElementById('live');
+function setFront(i){
+  cur = i; const t = T[i];
+  meta.innerHTML = `<b>${t[0]}</b>二十四節気　第${kan(i + 1)}　${t[1]}<br>${kan(t[3])}月${kan(t[4])}日ごろ${i === NOW ? '　・いま' : ''}`;
+  cta.innerHTML = `<a class="tag" href="product.html#${t[5]}" id="go"><span class="dot" aria-hidden="true"></span>${t[0]}の筒をひらく<svg class="ar" viewBox="0 0 30 9" aria-hidden="true"><path class="ln" d="M1 4.5h28"/><path class="hd" d="M24.5 1 29 4.5 24.5 8"/></svg></a>`;
+  document.getElementById('go')?.addEventListener('click', e => { e.preventDefault(); open(); });
+  live.textContent = `${t[0]}、${t[1]}。`;
+}
+
+let fly = null;
+function open(){
+  if (opening || !ready) return; opening = true; tgt = Math.round(rot);
+  const href = `product.html#${T[cur][5]}`;
+  if (reduce) { location.href = href; return; }
+  fly = { t0: performance.now(), dur: 1150, i: cur, href, done: false, to: hex(pageColor(T[cur][2])), img: null };
+  // 飛ぶ筒の絵はここで止め、最後の一枚を先に（非同期で）書き出しておく → 着地の瞬間に重い処理をしない
+  const it = items[cur]; it.frozen = true;
+  try { it.cv.toBlob(b => { const r = new FileReader(); r.onload = () => { if (fly) fly.img = r.result; }; r.readAsDataURL(b); }, 'image/webp', .9); } catch (e) {}
+  document.body.classList.add('flying'); cursorEl.classList.remove('on');
+}
+function land(){
+  // 商品页首屏的圆筒：高 84vh，底边在 -0.3×84vh，以 72% 高处为原点放大 1.1 倍
+  const Hc = H * .84, top = H - .7 * Hc, y72 = top + .72 * Hc;
+  return { x: W / 2, y: y72 - .242 * Hc, k: 1.1 * Hc / L.h0 };
+}
+function handoff(){
+  const it = items[fly.i], t = T[fly.i];
+  try { sessionStorage.setItem('koyomi:handoff', JSON.stringify({ k: t[5], a: it.ang, c: pageColor(t[2]), img: fly.img || it.cv.toDataURL('image/webp', .9), t: Date.now() })); } catch (e) {}
+  location.href = fly.href;
+}
+addEventListener('pageshow', e => { if (e.persisted) { opening = false; fly = null; items.forEach(it => it.frozen = false); document.body.classList.remove('flying'); } });
+const ease = p => p < .5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2;
+
+// ---- 毎フレーム ----
+let last = performance.now(), inkNow = '';
+function frame(now){
+  const real = Math.min(1, (now - last) / 1000), dt = Math.min(.04, real); last = now;
+  if (reduce) { rot = tgt; vel = 0; }
+  else { // 掉帧时按真实时间分小步积分，转动照样按时到位
+    for (let t = real; t > 0; t -= 1 / 120) { const h = Math.min(t, 1 / 120), a = K * (tgt - rot) - C * vel; vel += a * h; rot += vel * h; } }
+
+  // 色：隣り合う二つの節気の間を補間。地は文字盤の色を和紙に寄せたもの
+  const i0 = Math.floor(rot), fr = rot - i0, col = mix(DIAL[wrapI(i0)], DIAL[wrapI(i0 + 1)], fr);
+  const fp = fly ? Math.min(1, (now - fly.t0) / fly.dur) : 0, fe = ease(fp);
+  let bg = mix(BG[wrapI(i0)], BG[wrapI(i0 + 1)], fr);
+  if (fly) bg = mix(bg, fly.to, fe);
+  // 右上に二つ先の季節の色をほのかに（飛ぶときは消える → 商品ページの地と同じになる）
+  const w2 = mix(BG[wrapI(i0 + 2)], BG[wrapI(i0 + 3)], fr).map(Math.round), ga = (.7 * (fly ? 1 - fe : 1)).toFixed(3);
+  const rs = document.documentElement.style;
+  rs.setProperty('--bg', css(bg)); rs.setProperty('--dial', css(col));
+  paper.setColor(css(bg), { x: .88, y: .12, r: .62, col: `rgba(${w2.join(',')},${ga})` });
+  const dialInk = lum(col) < .25 ? PAPER : INK;
+  const ink = lum(bg) < .3 ? PAPER : INK; if (ink !== inkNow) { inkNow = ink; rs.setProperty('--ink', ink); }
+  drawDial(rot, col, dialInk, fly ? 1 - Math.min(1, fp * 2.6) : 1);
+  paper.draw(now);
+
+  const front = wrapI(rot); if (front !== cur) setFront(front);
+  const swing = Math.max(-.2, Math.min(.2, vel * .045));    // 動くとき、筒の頭が遅れて少し振れる（左へ動けば右へ傾く）
+
+  items.forEach((it, i) => {
+    let ph = ((i - rot) % N + N) % N; if (ph > N / 2) ph -= N;
+    const a = ph * STEP, ad = Math.abs(ph);
+    const vis = Math.abs(a) < .75;
+    it.b.style.visibility = vis ? 'visible' : 'hidden'; if (!vis) return;
+    const x = L.cx + Math.sin(a) * L.Ri, y = L.cy - Math.cos(a) * L.Ri;
+    const f = Math.exp(-((ph / .62) ** 2));                  // 正面らしさ 0..1
+    let k = .62 + .48 * f, o = 1;
+    // ホバー：h は 0..1 でなめらかに、px は指の位置（筒の中心から左右 -0.5..0.5）
+    const hv = hover === i && !drag?.moved && !opening && ready ? 1 : 0;
+    it.h += (hv - it.h) * (1 - Math.exp(-dt * 9));
+    const rx = hover === i ? Math.max(-.5, Math.min(.5, (mx - x) / (L.w0 * k))) : 0;
+    it.px += (rx * it.h - it.px) * (1 - Math.exp(-dt * 7));
+    let X = x, Y = y - 14 * it.h, tilt = a * 1.0 + swing * (.4 + .6 * f) + it.px * .16;
+    k *= 1 + .05 * it.h;
+    if (fly) {
+      if (i === fly.i) { const t = land(); X += (t.x - X) * fe; Y += (t.y - Y) * fe; tilt *= 1 - fe; k += (t.k - k) * fe; }
+      else o = 1 - Math.min(1, fp * 3.2);
+    }
+    it.b.style.transform = `translate3d(${X - L.w0 / 2}px,${Y - L.h0 / 2}px,0) rotate(${tilt}rad) scale(${k})`;
+    it.b.style.opacity = o; it.b.style.zIndex = fly && i === fly.i ? 200 : Math.round(100 - ad * 10 + it.h * 20);
+    // 遠いほど順にぼける：正面 0 → 隣 2.3px → 二つ先 5.8px → 三つ先 10px（指した筒はぼけが晴れる）
+    let blur = reduce ? 0 : Math.round(Math.max(0, ad - .15) ** 1.2 * 2.8 * (1 - .85 * it.h) * 4) / 4;
+    if (fly && i === fly.i) blur = Math.round(blur * (1 - fe) * 4) / 4;
+    if (blur !== it.blur) { it.blur = blur; it.b.style.filter = blur ? `blur(${blur}px)` : 'none'; }
+    // 包装紙：円周を転がるように回り、正面ではゆっくり自転
+    if (!it.frozen) {
+      if (!reduce) it.spin += dt * .35 * f;
+      it.ang = -a * 2.2 + it.spin + i * .9 + it.px * 1.6;     // 指の方へ包装紙が向く
+      it.view.draw(it.label, it.ang);
+    }
+  });
+  // 光标标签：少し遅れてついてくる
+  cx_ += (mx - cx_) * .2; cy_ += (my - cy_) * .2; if (Math.hypot(mx - cx_, my - cy_) > 120) { cx_ = mx; cy_ = my; }
+  cursorEl.style.transform = `translate3d(${cx_ + 18}px,${cy_ + 18}px,0)`;
+  if (fly && fp >= 1 && !fly.done) { fly.done = true; handoff(); }
+  requestAnimationFrame(frame);
+}
+
+// ---- 開幕：扇が開ききると左右へ払われ、その向こうで文字盤が四つ分回って立夏で止まる ----
+await new Promise(r => setTimeout(r, Math.max(0, 1400 - performance.now())));
+if (reduce) { document.getElementById('loader').remove(); ready = true; }
+else {
+  rot = 2; tgt = 2;
+  setTimeout(() => FL.exit(), 250);
+  setTimeout(() => { tgt = 6; ready = true; }, 1250);   // 扇が大きくなって払われはじめるころ、文字盤が回る
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

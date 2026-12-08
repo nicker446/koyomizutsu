@@ -1,0 +1,21 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>暦筒 · 二十四節気の干菓子</title>
+<style>
+html,body{margin:0;height:100%;background:#1b1a18;overflow:hidden;touch-action:none}
+#f{position:absolute;left:0;top:0;border:0;transform-origin:0 0;background:#efe8da}
+#tip{position:fixed;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom));text-align:center;color:#cfc6b4;font:13px/1.5 "Hiragino Mincho ProN",serif;letter-spacing:.08em;transition:opacity .6s}
+</style></head><body>
+<iframe id="f" src="prototype/index.html" title="暦筒" allow="fullscreen"></iframe>
+<div id="tip">横向きにすると大きく見られます</div>
+<script>
+// 大きい画面（マウス操作）ではそのまま本体へ。手機では 1440 幅の画面を縮小して見せる
+if(innerWidth>=1000&&matchMedia('(hover:hover)').matches)location.replace('prototype/index.html');
+const f=document.getElementById('f'),tip=document.getElementById('tip'),DW=1440;
+function fit(){const w=innerWidth,h=innerHeight;
+  const dh=Math.round(DW*Math.min(h/w,900/DW));   // 横屏铺满，竖屏按 1440×900 等比
+  const s=w/DW; f.style.width=DW+'px'; f.style.height=dh+'px';
+  f.style.transform=`translate(0px,${Math.max(0,(h-dh*s)/2)}px) scale(${s})`;
+  tip.style.opacity=h>w?1:0;}
+addEventListener('resize',fit);fit();
+</script></body></html>
